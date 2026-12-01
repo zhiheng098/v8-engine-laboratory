@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>V8 Engine Laboratory · 四冲程 V8 数字孪生</title>
+<style>
+:root{
+  --bg:#eceff2; --panel:#fff; --panel-2:#f7f9fb; --ink:#16191c; --ink-2:#3c444c;
+  --muted:#78828d; --line:#dde2e7; --line-2:#eef1f4;
+  --red:#d3382a; --red-ink:#a8261a; --blue:#2f78c8; --orange:#df6a24; --green:#2e8b57;
+  --mono:"Consolas","SF Mono","Cascadia Mono",monospace;
+  --sans:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:12px;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;color:inherit;cursor:pointer}
+.app{display:grid;grid-template-rows:58px minmax(0,1fr) 126px;height:100vh;min-height:600px}
+
+header{
+  display:flex;align-items:center;gap:18px;padding:0 18px;
+  border-bottom:1px solid var(--line);background:rgba(255,255,255,.88);
+  position:relative;z-index:20;min-width:0;
+}
+.brand{display:flex;flex-direction:column;line-height:1.05;flex:none}
+.brand b{font-size:19px;letter-spacing:.14em;font-weight:700}
+.brand span{font-size:9.5px;color:var(--muted);letter-spacing:.16em;margin-top:4px}
+.spec{display:flex;gap:16px;align-items:center;padding-left:16px;border-left:1px solid var(--line);min-width:0}
+.spec div{font-size:9px;color:var(--muted);letter-spacing:.09em;line-height:1.5;white-space:nowrap}
+.spec div b{display:block;color:var(--ink);font-size:10.5px;letter-spacing:.04em;font-weight:600}
+.legend{display:flex;gap:14px;margin-left:auto;align-items:center}
+.legend i{display:flex;align-items:center;gap:6px;font-style:normal;font-size:9px;letter-spacing:.1em;color:var(--ink-2)}
+.legend i::before{content:"";width:16px;height:2px;background:currentColor;border-radius:2px}
+.legend .air{color:#2f78c8}.legend .comp{color:#8b96a2}.legend .comb{color:#d3382a}.legend .exh{color:#c9722b}
+.live{display:flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid var(--line);border-radius:3px;font-size:9.5px;letter-spacing:.12em;color:var(--ink-2);flex:none}
+.live .dot{width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(211,56,42,.16)}
+.live.paused .dot{background:#9aa4ae;box-shadow:0 0 0 3px rgba(154,164,174,.16)}
+
+main{display:grid;grid-template-columns:272px minmax(0,1fr) 316px;grid-template-rows:minmax(0,1fr);min-height:0}
+aside{background:var(--panel);overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin;scrollbar-color:#c9d0d7 transparent}
+aside::-webkit-scrollbar{width:7px}
+aside::-webkit-scrollbar-thumb{background:#c9d0d7;border-radius:4px}
+aside.left{border-right:1px solid var(--line)}
+aside.right{border-left:1px solid var(--line)}
+.sect{border-bottom:1px solid var(--line-2);padding:8px 13px 9px}
+.sect:last-child{border-bottom:0}
+.sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:7px;gap:6px}
+.sh h2{margin:0;font-size:10px;letter-spacing:.16em;font-weight:700;color:var(--ink);white-space:nowrap}
+.sh em{font-style:normal;font-size:9px;color:var(--muted);letter-spacing:.05em;white-space:nowrap}
+.sh .tag{font-size:8.5px;letter-spacing:.1em;color:var(--muted);border:1px solid var(--line);border-radius:2px;padding:2px 5px;white-space:nowrap}
+
+.rpm{display:flex;align-items:flex-end;gap:8px}
+.rpm b{font-family:var(--mono);font-size:58px;line-height:.82;letter-spacing:-.04em;font-weight:600;font-variant-numeric:tabular-nums}
+.rpm span{font-size:10px;color:var(--muted);letter-spacing:.14em;padding-bottom:6px}
+.sub{display:flex;justify-content:space-between;margin-top:8px;font-size:9px;letter-spacing:.1em;color:var(--muted);gap:6px}
+.sub b{color:var(--ink);font-weight:600;font-family:var(--mono)}
+.bar{height:3px;background:#e9edf1;border-radius:2px;margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;width:30%;background:var(--red);transition:width .15s linear}
+.outstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:9px;padding-top:8px;border-top:1px solid var(--line-2)}
+.outstrip div{display:flex;flex-direction:column;min-width:0}
+.outstrip span{font-size:6.5px;letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+.outstrip b{font-family:var(--mono);font-size:12px;font-weight:600;white-space:nowrap}
+.outstrip i{font-style:normal}
+.outstrip small{font-size:6.5px;color:var(--muted);font-weight:400;margin-left:1px}
+
+table.params{width:100%;border-collapse:collapse;font-size:10px}
+table.params td{padding:3.5px 0;border-bottom:1px dotted #e6eaee;vertical-align:top}
+table.params td:first-child{color:var(--muted);letter-spacing:.04em}
+table.params td:last-child{text-align:right;font-family:var(--mono);font-size:9.5px;white-space:nowrap}
+.tag-pub,.tag-der,.tag-est{font-size:7.5px;letter-spacing:.06em;padding:1px 3px;border-radius:2px;margin-left:3px;vertical-align:1px}
+.tag-pub{background:#e7f2ea;color:#1f6b41}
+.tag-der{background:#e8eef7;color:#2a5b96}
+.tag-est{background:#fbf0e4;color:#9a5a1c}
+
+.chart{position:relative;width:100%}
+.chart canvas{display:block;width:100%;height:100%}
+.schematic{background:var(--panel-2);border:1px solid var(--line-2);border-radius:4px;overflow:hidden}
+
+.cylhead{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.cylhead .k{font-size:9px;letter-spacing:.16em;color:var(--muted);white-space:nowrap}
+.cylhead .n{font-size:9.5px;letter-spacing:.08em;color:var(--ink-2);margin-top:2px}
+.stroke-name{font-size:23px;font-weight:650;letter-spacing:-.01em;line-height:1.1;margin-top:3px}
+.bigval{display:flex;align-items:baseline;gap:5px;margin-top:1px}
+.bigval b{font-family:var(--mono);font-size:29px;line-height:1.05;font-variant-numeric:tabular-nums}
+.bigval span{font-size:8.5px;color:var(--muted);letter-spacing:.08em}
+.strokes{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.strokes div{display:flex;align-items:center;gap:4px;font-size:7.5px;letter-spacing:.05em;color:#9aa4ae;padding:2px 4px;border:1px solid #e9edf1;border-radius:2px}
+.strokes div i{width:5px;height:5px;border-radius:50%;background:#cfd6dd;flex:none}
+.strokes div.on{color:var(--red);border-color:rgba(211,56,42,.35);background:rgba(211,56,42,.04)}
+.strokes div.on i{background:var(--red);box-shadow:0 0 0 3px rgba(211,56,42,.13)}
+.strokes div.past{color:var(--ink-2);border-color:#dfe4e9}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.kv{display:flex;flex-direction:column;gap:1px;min-width:0}
+.kv span{font-size:7.5px;color:var(--muted);letter-spacing:.07em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv b{font-family:var(--mono);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv b small{font-size:8px;color:var(--muted);font-weight:400;margin-left:2px}
+
+.stage{position:relative;min-width:0;min-height:0;background:radial-gradient(120% 90% at 55% 18%,#f7f9fa 0%,#e9edf1 58%,#e2e7ec 100%);overflow:hidden}
+#gl{display:block;width:100%;height:100%;outline:none}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(80% 70% at 50% 45%,transparent 55%,rgba(120,130,140,.10) 100%)}
+.viewbtns{position:absolute;left:14px;top:12px;display:flex;gap:5px;z-index:5}
+.viewbtns button{padding:5px 9px;border:1px solid #d5dbe1;background:rgba(255,255,255,.88);border-radius:3px;font-size:9px;letter-spacing:.12em;color:#4a545e;backdrop-filter:blur(4px);transition:.12s}
+.viewbtns button:hover{background:#fff;border-color:#b9c2cb}
+.viewbtns button.on{background:#22262a;border-color:#22262a;color:#fff}
+
+.panel3d{position:absolute;right:12px;bottom:12px;width:188px;background:rgba(255,255,255,.93);border:1px solid #d5dbe1;border-radius:5px;box-shadow:0 6px 22px rgba(30,40,50,.10);backdrop-filter:blur(7px);z-index:6;font-size:9px}
+.panel3d .ph{display:flex;justify-content:space-between;padding:7px 9px 5px;letter-spacing:.14em;color:var(--muted);font-size:8.5px}
+.panel3d .row{display:flex;gap:3px;padding:0 8px 7px}
+.panel3d .row button{flex:1;padding:4px 0;border:1px solid #dde3e9;background:#fbfcfd;border-radius:2px;font-size:8px;letter-spacing:.05em;color:#535d67}
+.panel3d .row button:hover{background:#fff;border-color:#bfc8d1}
+.panel3d .row button.on{background:#22262a;color:#fff;border-color:#22262a}
+.panel3d .slider{padding:0 9px 8px;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:8px;letter-spacing:.05em}
+.panel3d .slider input{flex:1;min-width:0}
+
+.labels{position:absolute;inset:0;pointer-events:none;z-index:4}
+.lbl{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;white-space:nowrap}
+.lbl b{display:block;font-size:8px;letter-spacing:.09em;color:#1d2227;background:rgba(255,255,255,.92);border:1px solid #d3dae0;padding:2px 5px;border-radius:2px;font-weight:600}
+.lbl::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:12px;background:#9aa4ae;opacity:.65}
+
+.cylpick{position:absolute;left:14px;bottom:12px;display:flex;gap:4px;z-index:5}
+.cylpick button{width:23px;height:21px;border:1px solid #d5dbe1;background:rgba(255,255,255,.88);border-radius:3px;font-family:var(--mono);font-size:10px;color:#4a545e}
+.cylpick button:hover{border-color:#b9c2cb}
+.cylpick button.on{background:#22262a;color:#fff;border-color:#22262a}
+
+.modal{position:absolute;right:14px;top:52px;width:296px;background:#fff;border:1px solid var(--line);border-radius:5px;box-shadow:0 12px 34px rgba(20,30,40,.18);z-index:8;padding:12px 13px;display:none}
+.modal.show{display:block}
+.modal h3{margin:0 0 2px;font-size:12px;letter-spacing:.1em}
+.modal .sub2{font-size:9px;color:var(--muted);letter-spacing:.08em;margin-bottom:8px}
+.modal p{margin:6px 0;font-size:10.5px;line-height:1.55;color:var(--ink-2)}
+.modal .live2{font-size:9.5px;color:var(--red-ink);font-family:var(--mono)}
+.modal .x{position:absolute;right:8px;top:7px;border:0;background:none;font-size:14px;color:#9aa4ae}
+.mrow{display:flex;gap:5px;margin-top:9px}
+.mrow button{flex:1;padding:5px 0;border:1px solid #dbe1e7;background:#fbfcfd;border-radius:3px;font-size:8px;letter-spacing:.08em;color:#4a545e}
+.mrow button:hover{background:#fff;border-color:#b7c1ca}
+.mrow button:first-child:hover{border-color:var(--red);color:var(--red)}
+
+footer{background:#fff;border-top:1px solid var(--line);padding:8px 16px 0;display:flex;flex-direction:column;gap:5px;position:relative;z-index:20;min-width:0}
+.controls{display:flex;align-items:center;gap:10px;min-width:0}
+.transport{display:flex;gap:3px;flex:none}
+.transport button{height:27px;min-width:28px;padding:0 6px;border:1px solid #dbe1e7;background:#fff;border-radius:3px;display:grid;place-items:center;font-size:9.5px;color:#3d4650;line-height:1}
+.transport button.wide{font-size:8.5px;letter-spacing:.1em}
+.transport button:hover{border-color:#b7c1ca;background:#fafbfc}
+.transport button.on{background:#22262a;border-color:#22262a;color:#fff}
+.transport svg{width:11px;height:11px;fill:currentColor}
+
+.speed{display:flex;align-items:center;gap:6px;flex:none}
+.speed .lbl2{font-size:8.5px;letter-spacing:.12em;color:var(--muted)}
+.seg{display:flex;border:1px solid #dbe1e7;border-radius:3px;overflow:hidden}
+.seg button{border:0;border-right:1px solid #e7ebef;background:#fff;padding:5px 5px;font-family:var(--mono);font-size:9px;color:#4a545e}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#22262a;color:#fff}
+.seg button:hover:not(.on){background:#f4f7f9}
+
+.rpmctl{display:flex;align-items:center;gap:7px;flex:1;min-width:130px;max-width:240px}
+.rpmctl label{font-size:8px;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;height:3px;background:#dfe4e9;border-radius:3px;outline:none;flex:1;min-width:40px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:#22262a;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:pointer}
+
+.fireorder{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.fo-label{font-size:8px;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
+.chips{display:flex;gap:3px}
+.chip{min-width:25px;height:23px;border:1px solid #dbe1e7;background:#fff;border-radius:3px;font-family:var(--mono);font-size:10px;color:#4a545e;position:relative;transition:.12s;padding:0}
+.chip small{position:absolute;left:50%;transform:translateX(-50%);bottom:0px;font-size:5.5px;letter-spacing:.04em;color:#9aa4ae}
+.chip:hover{border-color:#b7c1ca}
+.chip.active{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 0 3px rgba(211,56,42,.13)}
+.chip.active small{color:rgba(255,255,255,.8)}
+.chip.sel{outline:1px solid #22262a;outline-offset:1px}
+
+.timeline{display:flex;align-items:center;gap:10px;padding-bottom:7px;min-width:0}
+.timeline .tl-info{display:flex;gap:12px;font-family:var(--mono);font-size:9px;color:var(--ink-2);white-space:nowrap;flex:none}
+.timeline .tl-info i{font-style:normal;color:var(--muted)}
+.tl-track{position:relative;flex:1;height:24px;display:flex;align-items:center;cursor:pointer;touch-action:none;min-width:80px}
+.tl-track .rail{position:absolute;left:0;right:0;height:4px;background:#e6eaee;border-radius:2px;overflow:hidden}
+.tl-track .fill{height:100%;background:linear-gradient(90deg,#3d4650,#d3382a);width:0}
+.tl-track .ticks{position:absolute;left:0;right:0;top:2px;height:22px;pointer-events:none}
+.tl-track .ticks span{position:absolute;top:0;font-size:7px;color:#9aa4ae;transform:translateX(-50%);letter-spacing:.04em}
+.tl-track .ticks span::after{content:"";position:absolute;left:50%;top:9px;width:1px;height:5px;background:#c9d0d7}
+.tl-thumb{position:absolute;width:2px;height:17px;background:#22262a;top:4px;border-radius:1px;pointer-events:none}
+.tl-thumb::after{content:"";position:absolute;left:50%;top:-4px;width:8px;height:8px;background:#22262a;border-radius:50%;transform:translateX(-50%);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+
+@media (max-width:1500px){
+  main{grid-template-columns:246px minmax(0,1fr) 292px}
+  .rpm b{font-size:50px}
+  .spec div:nth-child(3){display:none}
+}
+@media (max-width:1340px){
+  main{grid-template-columns:232px minmax(0,1fr) 276px}
+  .legend{display:none}
+  .panel3d{width:172px}
+  .fo-label{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><b>V8 · FOUR-STROKE</b><span>90° CROSS-PLANE · OHV PUSHROD · 5.735 L</span></div>
+    <div class="spec">
+      <div>FIRING ORDER<b>1-8-4-3-6-5-7-2</b></div>
+      <div>BORE × STROKE<b>101.6 × 88.39 mm</b></div>
+      <div>COMPRESSION<b>9.1 : 1</b></div>
+      <div>VALVES<b>16 · 2 per cylinder</b></div>
+    </div>
+    <div class="legend">
+      <i class="air">AIR &amp; FUEL</i><i class="comp">COMPRESSED</i><i class="comb">COMBUSTION</i><i class="exh">EXHAUST</i>
+    </div>
+    <div class="live" id="live"><span class="dot"></span><span id="liveTxt">RUNNING</span></div>
+  </header>
+
+  <main>
+    <aside class="left">
+      <div class="sect">
+        <div class="sh"><h2>ENGINE SPEED</h2><em>发动机转速</em></div>
+        <div class="rpm"><b id="rpmBig">2400</b><span>R.P.M.</span></div>
+        <div class="bar"><i id="rpmBar"></i></div>
+        <div class="sub"><span>CRANKSHAFT <b id="crankDeg">0.0°</b></span><span>CAM <b id="camDeg">0.0°</b></span></div>
+      </div>
+
+      <div class="sect">
+        <div class="sh"><h2>PLAYBACK</h2><em>播放速度</em></div>
+        <div class="sub" style="margin-top:0"><span>VISUAL RATE</span><b><span id="visRpm">40</span> RPM-EQ</b></div>
+        <div class="sub"><span>SIM / REAL TIME</span><b id="speedTxt">1/60 ×</b></div>
+        <div class="sub"><span>MODEL TIME</span><b id="simTime">0.000 s</b></div>
+        <div class="sub" style="margin-top:9px"><span>CUSTOM SPEED</span><b id="speedCustom">1/60 ×</b></div>
+        <input type="range" id="speedSlider" min="0" max="100" step="0.5" value="25" style="width:100%;margin-top:5px">
+      </div>
+
+      <div class="sect">
+        <div class="sh"><h2>SLIDER-CRANK</h2><span class="tag" id="scCyl">CYL 1</span></div>
+        <div class="schematic" style="height:170px"><canvas id="scCanvas"></canvas></div>
+        <div class="sub" style="margin-top:6px"><span>r = 44.2 mm · l = 144.8 mm</span><b id="scAngle">0°</b></div>
+      </div>
+
+      <div class="sect">
+        <div class="sh"><h2>CROSS-PLANE CRANK</h2><em>曲轴相位</em></div>
+        <div class="schematic" style="height:156px"><canvas id="cpCanvas"></canvas></div>
+      </div>
+
+      <div class="sect">
+        <div class="sh"><h2>SPECIFICATION</h2><span class="tag">PARAMS</span></div>
+        <table class="params" id="paramTable"></table>
+      </div>
+
+      <div class="sect">
+        <div class="sh"><h2>MODEL NOTES</h2><span class="tag">SOURCES</span></div>
+        <div id="sources" style="font-size:8.5px;line-height:1.5;color:var(--muted)"></div>
+      </div>
+    </aside>
+
+    <section class="stage" id="stage">
+      <canvas id="gl"></canvas>
+      <div class="vignette"></div>
+      <div class="viewbtns" id="viewBtns">
+        <button data-view="HERO" class="on">HERO</button>
+        <button data-view="FRONT">FRONT</button>
+        <button data-view="SIDE">SIDE</button>
+        <button data-view="TOP">TOP</button>
+        <button data-view="CYLINDER">CYLINDER</button>
+      </div>
+      <div class="labels" id="labels"></div>
+      <div class="cylpick" id="cylPick"></div>
+
+      <div class="panel3d">
+        <div class="ph"><span>CAMERA</span><span>视角</span></div>
+        <div class="row" id="camRow">
+          <button data-view="HERO">HERO</button><button data-view="FRONT">FRONT</button>
+          <button data-view="SIDE">SIDE</button><button data-view="TOP">TOP</button><button data-view="CYLINDER">CYL</button>
+        </div>
+        <div class="ph"><span>CUTAWAY</span><span>剖切 / 透视</span></div>
+        <div class="row" id="cutRow">
+          <button data-mode="SOLID">SOLID</button><button data-mode="SECTION">SECTION</button>
+          <button data-mode="GLASS" class="on">GLASS</button><button data-mode="XRAY">XRAY</button>
+        </div>
+        <div class="slider"><span>PLANE</span><input type="range" id="sectionSlider" min="-0.09" max="0.09" step="0.005" value="0.02"></div>
+        <div class="ph"><span>PARTS</span><span>部件</span></div>
+        <div class="row" id="partRow">
+          <button data-part="block">BLOCK</button><button data-part="head">HEAD</button><button data-part="pistons">PISTONS</button>
+        </div>
+        <div class="row">
+          <button data-part="rods">RODS</button><button data-part="crank">CRANK</button><button data-part="valves">VALVES</button>
+        </div>
+        <div class="row">
+          <button data-part="cam">CAM</button><button data-part="intake">INTAKE</button><button data-part="exhaust">EXHAUST</button>
+        </div>
+        <div class="row"><button id="resetParts" style="flex:2">SHOW ALL / 全部显示</button><button id="toggleLabels" class="on" style="flex:1">LABELS</button></div>
+      </div>
+
+      <div class="modal" id="partModal">
+        <button class="x" id="modalClose">×</button>
+        <h3 id="mTitle">Piston</h3>
+        <div class="sub2" id="mSub">活塞</div>
+        <p id="mRole"></p>
+        <p id="mWork"></p>
+        <p class="live2" id="mLive"></p>
+        <div class="mrow"><button id="mHide">HIDE PART / 隐藏</button><button id="mShowAll">SHOW ALL / 全部显示</button></div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="sect" style="background:linear-gradient(180deg,#fff,#fafbfc)">
+        <div class="cylhead">
+          <div><div class="k">CYLINDER <span id="cylNo" style="color:var(--ink)">1</span></div>
+          <div class="n" id="cylBank">LEFT BANK · FRONT</div></div>
+          <div class="k" id="cylPhase">0°</div>
+        </div>
+        <div class="stroke-name" id="strokeName">POWER</div>
+        <div class="bigval"><b id="cylPressure">62.4</b><span>BAR · CHAMBER PRESSURE</span></div>
+        <div class="strokes" id="strokeList">
+          <div><i></i>INTAKE 进气</div><div><i></i>COMPRESS 压缩</div>
+          <div><i></i>POWER 做功</div><div><i></i>EXHAUST 排气</div>
+        </div>
+        <div class="outstrip">
+          <div><span>TORQUE</span><b><i id="oTorque">0</i><small>N·m</small></b></div>
+          <div><span>POWER</span><b><i id="oPower">0</i><small>kW</small></b></div>
+          <div><span>FUEL</span><b><i id="oFuel">0</i><small>L/h</small></b></div>
+          <div><span>COOLANT</span><b><i id="oTemp">90</i><small>°C</small></b></div>
+        </div>
+      </div>
+
+      <div class="sect">
+        <div class="sh"><h2>CYLINDER DATA</h2><em>气缸实时数据</em></div>
+        <div class="grid2">
+          <div class="kv"><span>PISTON FROM TDC</span><b id="dPiston">0.0<small>mm</small></b></div>
+          <div class="kv"><span>PISTON SPEED</span><b id="dSpeed">0.0<small>m/s</small></b></div>
+          <div class="kv"><span>VOLUME</span><b id="dVol">88.5<small>cm³</small></b></div>
+          <div class="kv"><span>GAS TEMPERATURE</span><b id="dTemp">340<small>K</small></b></div>
+          <div class="kv"><span>INTAKE VALVE</span><b id="dIV">0.0<small>mm</small></b></div>
+          <div class="kv"><span>EXHAUST VALVE</span><b id="dEV">0.0<small>mm</small></b></div>
+          <div class="kv"><span>IGNITION</span><b id="dIgn">—</b></div>
+          <div class="kv"><span>BURN FRACTION</span><b id="dBurn">0<small>%</small></b></div>
+        </div>
+      </div>
+
+      <div class="sect">
+        <div class="sh"><h2>CYLINDER PRESSURE</h2><em>缸压 · CRANK</em></div>
+        <div class="chart" style="height:96px"><canvas id="pChart"></canvas></div>
+      </div>
+      <div class="sect">
+        <div class="sh"><h2>VALVE TIMING</h2><em>气门升程</em></div>
+        <div class="chart" style="height:92px"><canvas id="vChart"></canvas></div>
+      </div>
+      <div class="sect">
+        <div class="sh"><h2>INDICATOR DIAGRAM</h2><em>P-V 示功图</em></div>
+        <div class="chart" style="height:108px"><canvas id="pvChart"></canvas></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div class="controls">
+      <div class="transport" id="transport">
+        <button id="btnReset" title="Reset / 重置">⟲</button>
+        <button id="btnStepBack" title="Step -1°">−1°</button>
+        <button id="btnPlay" class="on" title="Play / Pause">
+          <svg id="icoPause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </button>
+        <button id="btnStepFwd" title="Step +1°">+1°</button>
+        <button id="btnLoop" class="on" title="Loop / 循环">LOOP</button>
+        <button id="btnDemo" class="wide" title="Auto demo / 自动演示">AUTO</button>
+      </div>
+      <div class="speed">
+        <span class="lbl2">PLAYBACK</span>
+        <div class="seg" id="speedSeg">
+          <button data-speed="0.008333">1/120</button>
+          <button data-speed="0.016667" class="on">1/60</button>
+          <button data-speed="0.033333">1/30</button>
+          <button data-speed="0.1">1/10</button>
+          <button data-speed="0.2">1/5</button>
+          <button data-speed="0.5">1/2</button>
+          <button data-speed="1">1×</button>
+        </div>
+      </div>
+      <div class="rpmctl">
+        <label>ENGINE RPM</label>
+        <input type="range" id="rpmSlider" min="800" max="6000" step="50" value="2400">
+        <b id="rpmVal" style="font-family:var(--mono);font-size:11px;min-width:30px">2400</b>
+      </div>
+      <div class="fireorder">
+        <span class="fo-label">FIRING ORDER · CLICK TO TRACK</span>
+        <div class="chips" id="chips"></div>
+      </div>
+    </div>
+    <div class="timeline">
+      <div class="tl-info">
+        <span><i>θ</i> <span id="tlAngle">0.0°</span></span>
+        <span><i>CAM</i> <span id="tlCam">0.0°</span></span>
+        <span><i>NEXT FIRE</i> <span id="tlNext">CYL 1 · 0°</span></span>
+      </div>
+      <div class="tl-track" id="tlTrack">
+        <div class="rail"><div class="fill" id="tlFill"></div></div>
+        <div class="ticks" id="tlTicks"></div>
+        <div class="tl-thumb" id="tlThumb" style="left:0"></div>
+      </div>
+      <div class="tl-info" style="min-width:70px"><span><i>CYCLE</i> <span id="tlCycle">1</span></span></div>
+    </div>
+  </footer>
+</div>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

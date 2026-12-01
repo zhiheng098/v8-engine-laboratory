@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# build intermediates (the final single file is committed on purpose)
+dist/
+media/frames/
+
+# local test artefacts
+test/shots/
+test/*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# logs
+npm-debug.log*
+yarn-error.log*

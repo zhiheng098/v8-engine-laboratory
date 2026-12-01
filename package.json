@@ -1,0 +1,22 @@
+{
+  "name": "v8-engine-laboratory",
+  "version": "1.0.0",
+  "description": "Interactive 3D digital twin of a 90-degree cross-plane V8 engine, delivered as one offline HTML file.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "qa": "node test/qa.mjs",
+    "demo": "node test/demo.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}
