@@ -8,7 +8,7 @@ Real slider-crank kinematics · live four-stroke cycle · instrument-grade telem
 [![Single file](https://img.shields.io/badge/delivery-single%20HTML-d3382a.svg)](#quick-start)
 [![Offline](https://img.shields.io/badge/network-none-2f78c8.svg)](#quick-start)
 [![three.js](https://img.shields.io/badge/three.js-r180-8b96a2.svg)](https://threejs.org)
-[![Live demo](https://img.shields.io/badge/demo-online-2f78c8.svg)](https://zhanghen098.github.io/v8-engine-laboratory/)
+[![Live demo](https://img.shields.io/badge/demo-online-2f78c8.svg)](https://zhiheng098.github.io/v8-engine-laboratory/)
 
 ![V8 Engine Laboratory](media/hero.png)
 
@@ -35,7 +35,7 @@ It is built to answer a simple question properly: *what actually happens inside 
 2. Double-click it.
 3. That’s it — no server, no build step, no CDN, no network access at runtime.
 
-**Live demo:** **https://zhanghen098.github.io/v8-engine-laboratory/** — the included
+**Live demo:** **https://zhiheng098.github.io/v8-engine-laboratory/** — the included
 GitHub Actions workflow redeploys the simulator on every push to `main`.
 
 Tested in Chrome / Edge (Chromium 120+), 1600×900 and 1920×1080, with graceful
